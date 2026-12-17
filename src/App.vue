@@ -36,6 +36,17 @@ function searchLocation() {
   query.value = ''
   showSearch.value = false
 }
+function selectNav(item) {
+  activeNav.value = item
+  if (item === '7-day forecast') {
+    document.querySelector('.week-panel')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  } else if (item === 'Today') {
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+}
+function closeSearchOnEscape(event) {
+  if (event.key === 'Escape') showSearch.value = false
+}
 </script>
 
 <template>
@@ -44,7 +55,7 @@ function searchLocation() {
       <a class="brand" href="#" aria-label="Daylight home"><span class="brand-mark"><i></i></span><span>daylight<span class="brand-dot">.</span></span></a>
       <div class="side-label">MENU</div>
       <nav class="main-nav">
-        <button v-for="item in [{name:'Today',icon:'◉'},{name:'7-day forecast',icon:'▥'},{name:'Map',icon:'⌖'}]" :key="item.name" :class="['nav-item', { selected: activeNav === item.name }]" @click="activeNav = item.name"><span class="nav-icon">{{ item.icon }}</span>{{ item.name }}</button>
+        <button v-for="item in [{name:'Today',icon:'◉'},{name:'7-day forecast',icon:'▥'},{name:'Map',icon:'⌖'}]" :key="item.name" :class="['nav-item', { selected: activeNav === item.name }]" @click="selectNav(item.name)"><span class="nav-icon">{{ item.icon }}</span>{{ item.name }}</button>
       </nav>
       <div class="side-label locations-label">YOUR LOCATIONS <button class="tiny-plus" @click="showSearch = true">+</button></div>
       <div class="saved-locations">
@@ -60,7 +71,7 @@ function searchLocation() {
       <header class="topbar">
         <div class="breadcrumb"><span>Weather</span><span class="crumb-slash">/</span><strong>{{ activeNav }}</strong></div>
         <div class="top-actions">
-          <div v-if="showSearch" class="search-box"><input v-model="query" autofocus placeholder="Search a city…" @keydown.enter="searchLocation" /><button @click="searchLocation">↵</button></div>
+          <div v-if="showSearch" class="search-box"><input v-model="query" autofocus placeholder="Search a city…" @keydown.enter="searchLocation" @keydown="closeSearchOnEscape" /><button aria-label="Search" @click="searchLocation">↵</button><button aria-label="Close search" @click="showSearch = false">×</button></div>
           <button v-else class="icon-button search-button" aria-label="Search location" @click="showSearch = true"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.4"/><path d="m16 16 4.2 4.2"/></svg></button>
           <span class="top-divider"></span>
           <div class="unit-switch"><button :class="{active:unit==='C'}" @click="unit='C'">°C</button><button :class="{active:unit==='F'}" @click="unit='F'">°F</button></div>
@@ -71,6 +82,19 @@ function searchLocation() {
       <div class="page-wrap">
         <section class="welcome-row"><div><div class="eyebrow"><span class="live-dot"></span> FRIDAY, MAY 24, 2024 <span class="eyebrow-line"></span> LOCAL TIME 10:24 AM</div><h1>A little sunshine<br class="mobile-break"> goes a long way<span class="heading-period">.</span></h1></div><button class="location-pill" @click="showSearch = true"><span class="pin-icon">⌖</span><span><strong>{{ location }}</strong><small>California, United States</small></span><span class="chevron">⌄</span></button></section>
 
+        <section v-if="activeNav === 'Map'" class="map-panel" aria-label="Weather map">
+          <div class="map-heading"><div><span class="section-eyebrow">WEATHER NEAR YOU</span><h2>Explore the map</h2><p>Conditions around {{ location }}</p></div><span class="map-key"><i></i> Sunny <i class="cloud-key"></i> Cloudy</span></div>
+          <div class="weather-map">
+            <div class="map-river"></div><div class="map-road road-one"></div><div class="map-road road-two"></div>
+            <button class="map-marker marker-one" @click="location = 'San Francisco'"><span>☀</span> 22° <small>San Francisco</small></button>
+            <button class="map-marker marker-two" @click="location = 'Oakland'"><span>☁</span> 20° <small>Oakland</small></button>
+            <button class="map-marker marker-three" @click="location = 'San Jose'"><span>☀</span> 24° <small>San Jose</small></button>
+            <span class="map-label label-water">PACIFIC OCEAN</span><span class="map-label label-park">GOLDEN GATE PARK</span>
+          </div>
+          <div class="map-caption"><span>⌖ &nbsp; Showing local conditions</span><span>Updated just now <i></i></span></div>
+        </section>
+
+        <template v-else>
         <section class="weather-grid">
           <article class="current-card">
             <div class="card-top"><div><span class="card-kicker">CURRENT WEATHER</span><div class="condition">Mostly sunny <span class="condition-dot">·</span> Feels like {{ convert(24) }}°</div></div><button class="more-button" aria-label="More options">···</button></div>
@@ -86,6 +110,7 @@ function searchLocation() {
 
           <article class="panel week-panel"><div class="panel-heading"><div><span class="section-eyebrow">PLAN AHEAD</span><h2>5-day forecast</h2></div><button class="round-arrow" aria-label="View full forecast">↗</button></div><div class="week-list"><div v-for="day in week" :key="day.day" class="week-row"><span class="week-day">{{ day.day }}<small>{{ day.date }}</small></span><WeatherIcon :kind="day.icon" /><span class="week-condition">{{ day.icon === 'sun' ? 'Sunny' : day.icon === 'rain' ? 'Showers' : day.icon === 'cloud' ? 'Cloudy' : 'Partly cloudy' }}</span><div class="week-range"><span>{{ convert(day.low) }}°</span><i><b :style="{left: `${(day.low - 12) * 7}%`, width: `${(day.high-day.low)*7}%`}"></b></i><strong>{{ convert(day.high) }}°</strong></div></div></div><button class="full-forecast">View 10-day forecast <span>→</span></button></article>
         </section>
+        </template>
         <footer class="footer"><span>Weather data by <strong>Open-Meteo</strong></span><span>Last updated 2 minutes ago <i></i></span></footer>
       </div>
     </main>
