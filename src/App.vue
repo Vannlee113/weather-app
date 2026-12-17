@@ -17,6 +17,9 @@ const weatherError = ref('')
 const weather = ref(null)
 const weatherTimezone = ref(Intl.DateTimeFormat().resolvedOptions().timeZone)
 const sunsetTime = ref('8:21 PM')
+const forecastDays = ref(5)
+const selectedPlace = ref({ name: 'San Francisco', latitude: 37.7749, longitude: -122.4194 })
+const localTimeLabel = computed(() => weather.value?.time ? `${formatLocalClock(weather.value.time)} LOCAL TIME` : 'LOCAL WEATHER')
 const dateLabel = computed(() => new Intl.DateTimeFormat('en-US', {
   weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: weatherTimezone.value,
 }).format(new Date()).toUpperCase())
@@ -92,6 +95,7 @@ function queueSearch() {
   searchTimer = setTimeout(findLocations, 300)
 }
 async function selectLocation(place) {
+  selectedPlace.value = place
   location.value = place.name
   locationRegion.value = [place.admin1, place.country].filter(Boolean).join(', ') || place.country || 'Local forecast'
   showSearch.value = false
@@ -105,7 +109,7 @@ async function selectLocation(place) {
       current: 'temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,surface_pressure,wind_speed_10m',
       hourly: 'temperature_2m,precipitation_probability,weather_code',
       daily: 'weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset',
-      forecast_days: '5', timezone: 'auto', temperature_unit: 'celsius', wind_speed_unit: 'kmh',
+      forecast_days: String(forecastDays.value), timezone: 'auto', temperature_unit: 'celsius', wind_speed_unit: 'kmh',
     })
     const response = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`)
     if (!response.ok) throw new Error('Weather request failed.')
@@ -119,7 +123,7 @@ async function selectLocation(place) {
       savedPlace.icon = weatherKind(data.current.weather_code)
       savedPlace.desc = weatherDescription(data.current.weather_code)
     }
-    sunsetTime.value = new Date(data.daily.sunset[0]).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone: data.timezone })
+    sunsetTime.value = formatLocalClock(data.daily.sunset[0])
     const startHour = data.hourly.time.findIndex((time) => time >= data.current.time)
     hourly.value = data.hourly.time.slice(startHour, startHour + 7).map((time, index) => ({
       time: index === 0 ? 'Now' : new Date(time).toLocaleTimeString([], { hour: 'numeric' }),
@@ -139,6 +143,10 @@ async function selectLocation(place) {
   } finally {
     weatherLoading.value = false
   }
+}
+function loadExtendedForecast() {
+  forecastDays.value = 10
+  selectLocation(selectedPlace.value)
 }
 async function refreshSavedPlaces() {
   await Promise.all(places.value.map(async (place) => {
@@ -163,6 +171,7 @@ onMounted(() => {
   selectLocation({ name: 'San Francisco', country: 'California, United States', latitude: 37.7749, longitude: -122.4194 })
 })
 function weatherKind(code = 0) {
+  if (code >= 71 && code <= 77 || code >= 85 && code <= 86) return 'cloud'
   if (code >= 51 && code <= 82) return 'rain'
   if (code >= 3) return 'cloud'
   if (code === 1 || code === 2) return 'partly'
@@ -183,6 +192,11 @@ function weatherDescription(code = 0) {
 function weatherEmoji(code = 0) {
   const kind = weatherKind(code)
   return kind === 'rain' ? '☂' : kind === 'cloud' ? '☁' : kind === 'partly' ? '⛅' : '☀'
+}
+function formatLocalClock(dateTime) {
+  const [hourText, minute] = dateTime.slice(11, 16).split(':')
+  const hour = Number(hourText)
+  return `${hour % 12 || 12}:${minute} ${hour >= 12 ? 'PM' : 'AM'}`
 }
 function selectNav(item) {
   activeNav.value = item
@@ -228,7 +242,7 @@ function closeSearchOnEscape(event) {
       </header>
 
       <div class="page-wrap">
-        <section class="welcome-row"><div><div class="eyebrow"><span class="live-dot"></span> {{ dateLabel }} <span class="eyebrow-line"></span> {{ weather?.time ? new Date(weather.time).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone: weatherTimezone }) + ' LOCAL TIME' : 'LOCAL WEATHER' }}</div><h1>A little sunshine<br class="mobile-break"> goes a long way<span class="heading-period">.</span></h1></div><button class="location-pill" @click="showSearch = true"><span class="pin-icon">⌖</span><span><strong>{{ location }}</strong><small>{{ locationRegion }}</small></span><span class="chevron">⌄</span></button></section>
+        <section class="welcome-row"><div><div class="eyebrow"><span class="live-dot"></span> {{ dateLabel }} <span class="eyebrow-line"></span> {{ localTimeLabel }}</div><h1>A little sunshine<br class="mobile-break"> goes a long way<span class="heading-period">.</span></h1></div><button class="location-pill" @click="showSearch = true"><span class="pin-icon">⌖</span><span><strong>{{ location }}</strong><small>{{ locationRegion }}</small></span><span class="chevron">⌄</span></button></section>
 
         <section v-if="activeNav === 'Map'" class="map-panel" aria-label="Weather map">
           <div class="map-heading"><div><span class="section-eyebrow">WEATHER NEAR YOU</span><h2>Explore the map</h2><p>Conditions around {{ location }}</p></div><span class="map-key"><i></i> Sunny <i class="cloud-key"></i> Cloudy</span></div>
@@ -245,7 +259,7 @@ function closeSearchOnEscape(event) {
           <article class="current-card">
             <div class="card-top"><div><span class="card-kicker">CURRENT WEATHER</span><div class="condition">{{ weather ? weatherDescription(weather.weather_code) : 'Mostly sunny' }} <span class="condition-dot">·</span> Feels like {{ weather ? convert(Math.round(weather.apparent_temperature)) : convert(24) }}°</div></div><button class="more-button" aria-label="More options">···</button></div>
             <div class="current-middle"><div class="temperature">{{ temperature }}<sup>°</sup></div><div class="weather-art" aria-label="Partly cloudy"><span class="sun-halo"></span><span class="sun-core"></span><span class="cloud-back"></span><span class="cloud-front"></span></div></div>
-            <div class="current-bottom"><div><span class="high-low">H: {{ convert(week[0]?.high ?? 24) }}° <span>·</span> L: {{ convert(week[0]?.low ?? 16) }}°</span><span class="weather-note">{{ weatherLoading ? 'Updating local conditions…' : weatherError || 'A beautiful day to be outside.' }}</span></div><span class="sunrise-chip"><span>☼</span> Humidity <strong>{{ weather?.relative_humidity_2m ?? 62 }}%</strong> <small>{{ weather ? 'Current' : 'Comfortable' }}</small></span></div>
+            <div class="current-bottom"><div><span class="high-low">H: {{ convert(week[0]?.high ?? 24) }}° <span>·</span> L: {{ convert(week[0]?.low ?? 16) }}°</span><span class="weather-note">{{ weatherLoading ? 'Updating local conditions…' : weatherError || `Current conditions in ${location}.` }}</span></div><span class="sunrise-chip"><span>☼</span> Humidity <strong>{{ weather?.relative_humidity_2m ?? 62 }}%</strong> <small>{{ weather ? 'Current' : 'Comfortable' }}</small></span></div>
           </article>
 
           <article class="details-card"><div class="details-heading"><span class="card-kicker">TODAY'S DETAILS</span><span class="detail-date">{{ weather ? 'Live conditions' : 'Local conditions' }}</span></div><div class="details-grid"><div class="detail-item"><span class="detail-icon humidity">◌</span><div><span class="detail-label">Humidity</span><strong>{{ weather?.relative_humidity_2m ?? 62 }}<span>%</span></strong><small>{{ weather ? 'Relative humidity' : 'Comfortable' }}</small></div></div><div class="detail-item"><span class="detail-icon wind">↗</span><div><span class="detail-label">Wind</span><strong>{{ Math.round(weather?.wind_speed_10m ?? 12) }} <span>km/h</span></strong><small>At your location</small></div></div><div class="detail-item"><span class="detail-icon visibility">◉</span><div><span class="detail-label">Feels like</span><strong>{{ convert(Math.round(weather?.apparent_temperature ?? 24)) }}<span>°</span></strong><small>Apparent temperature</small></div></div><div class="detail-item"><span class="detail-icon pressure">⌁</span><div><span class="detail-label">Pressure</span><strong>{{ Math.round(weather?.surface_pressure ?? 1016) }} <span>hPa</span></strong><small>Surface pressure</small></div></div></div><div class="sunset-row"><span class="sunset-icon">◒</span><div><span class="detail-label">Sunset</span><strong>{{ sunsetTime }} <small>{{ weather ? 'local time' : 'sample forecast' }}</small></strong></div><div class="sunset-track"><span></span></div></div></article>
@@ -254,7 +268,7 @@ function closeSearchOnEscape(event) {
         <section class="lower-grid">
           <article class="panel hourly-panel"><div class="panel-heading"><div><span class="section-eyebrow">THE DAY AHEAD</span><h2>Hourly forecast</h2></div><button class="text-action">Next 24 hours <span>→</span></button></div><div class="hourly-list"><div v-for="(hour,index) in hourly" :key="hour.time" :class="['hour-item',{now:index===0}]"><span class="hour-time">{{ hour.time }}</span><WeatherIcon :kind="hour.icon" /><span class="hour-temp">{{ convert(hour.temp) }}°</span><div class="hour-rain"><span v-if="hour.rain || index===5">{{ hour.rain ?? 10 }}%</span></div></div></div><div class="chart-wrap"><div class="chart-labels"><span v-for="(label,index) in chartLabels" :key="index">{{ convert(label) }}°</span></div><svg class="temp-chart" viewBox="0 0 700 82" preserveAspectRatio="none" aria-label="Hourly temperature trend"><defs><linearGradient id="chartFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#f4b661" stop-opacity=".19"/><stop offset="1" stop-color="#f4b661" stop-opacity="0"/></linearGradient></defs><path :d="chartArea" fill="url(#chartFill)"/><path :d="chartLine" fill="none" stroke="#e6a34d" stroke-width="2.5" stroke-linecap="round"/><circle v-for="(point,index) in chartPoints" :key="index" :cx="point.x" :cy="point.y" r="4" fill="#e6a34d" stroke="white" stroke-width="2"/></svg></div></article>
 
-          <article class="panel week-panel"><div class="panel-heading"><div><span class="section-eyebrow">PLAN AHEAD</span><h2>5-day forecast</h2></div><button class="round-arrow" aria-label="View full forecast">↗</button></div><div class="week-list"><div v-for="day in week" :key="day.day" class="week-row"><span class="week-day">{{ day.day }}<small>{{ day.date }}</small></span><WeatherIcon :kind="day.icon" /><span class="week-condition">{{ day.icon === 'sun' ? 'Sunny' : day.icon === 'rain' ? 'Showers' : day.icon === 'cloud' ? 'Cloudy' : 'Partly cloudy' }}</span><div class="week-range"><span>{{ convert(day.low) }}°</span><i><b :style="{left: `${(day.low - 12) * 7}%`, width: `${(day.high-day.low)*7}%`}"></b></i><strong>{{ convert(day.high) }}°</strong></div></div></div><button class="full-forecast">View 10-day forecast <span>→</span></button></article>
+          <article class="panel week-panel"><div class="panel-heading"><div><span class="section-eyebrow">PLAN AHEAD</span><h2>{{ forecastDays === 10 ? '10-day forecast' : '5-day forecast' }}</h2></div><button class="round-arrow" aria-label="View extended forecast" @click="loadExtendedForecast">↗</button></div><div class="week-list"><div v-for="day in week" :key="day.day" class="week-row"><span class="week-day">{{ day.day }}<small>{{ day.date }}</small></span><WeatherIcon :kind="day.icon" /><span class="week-condition">{{ day.icon === 'sun' ? 'Sunny' : day.icon === 'rain' ? 'Showers' : day.icon === 'cloud' ? 'Cloudy' : 'Partly cloudy' }}</span><div class="week-range"><span>{{ convert(day.low) }}°</span><i><b :style="{left: `${(day.low - 12) * 7}%`, width: `${(day.high-day.low)*7}%`}"></b></i><strong>{{ convert(day.high) }}°</strong></div></div></div><button class="full-forecast" @click="loadExtendedForecast">{{ forecastDays === 10 ? 'Showing 10-day forecast' : 'View 10-day forecast' }} <span>→</span></button></article>
         </section>
         </template>
         <footer class="footer"><span>Weather data by <strong>Open-Meteo</strong></span><span>Last updated 2 minutes ago <i></i></span></footer>
