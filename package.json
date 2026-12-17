@@ -5,12 +5,16 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite"
+    "build": "vite build"
   },
   "dependencies": {
     "@vitejs/plugin-vue": "latest",
+    "bootstrap": "^5.3.9",
     "vite": "latest",
     "vue": "latest"
   },
-  "devDependencies": {}
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "tailwindcss": "^4.3.5"
+  }
 }

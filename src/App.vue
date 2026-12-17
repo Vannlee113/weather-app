@@ -280,9 +280,7 @@ function formatLocalClock(dateTime) {
 }
 function selectNav(item) {
   activeNav.value = item
-  if (item === '7-day forecast') {
-    document.querySelector('.week-panel')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-  } else if (item === 'Today') {
+  if (item === 'Today' || item === '7-day forecast') {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 }
@@ -296,8 +294,8 @@ function closeSearchOnEscape(event) {
     <aside class="sidebar">
       <a class="brand" href="#" aria-label="Daylight home"><span class="brand-mark"><i></i></span><span>daylight<span class="brand-dot">.</span></span></a>
       <div class="side-label">MENU</div>
-      <nav class="main-nav">
-        <button v-for="item in [{name:'Today',icon:'◉'},{name:'7-day forecast',icon:'▥'},{name:'Map',icon:'⌖'}]" :key="item.name" :class="['nav-item', { selected: activeNav === item.name }]" @click="selectNav(item.name)"><span class="nav-icon">{{ item.icon }}</span>{{ item.name }}</button>
+      <nav class="main-nav d-flex flex-column">
+        <button v-for="item in [{name:'Today',icon:'◉'},{name:'7-day forecast',icon:'▥'},{name:'Map',icon:'⌖'}]" :key="item.name" :class="['nav-item', 'nav-link', { selected: activeNav === item.name }]" @click="selectNav(item.name)"><span class="nav-icon">{{ item.icon }}</span>{{ item.name }}</button>
       </nav>
       <div class="side-label locations-label">YOUR LOCATIONS <button class="tiny-plus" aria-label="Search and add a location" @click="showSearch = true">+</button></div>
       <div class="saved-locations">
@@ -305,7 +303,7 @@ function closeSearchOnEscape(event) {
         <div v-if="places.length === 0" class="empty-locations"><span>No saved places yet</span><button @click="showSearch = true">Add a city <b>+</b></button></div>
       </div>
       <div class="sidebar-bottom">
-        <div class="upgrade-card"><span class="upgrade-spark">✳</span><strong>Weather, without limits.</strong><p>Get detailed forecasts and more with Daylight Plus.</p><button @click="showPlusDialog = true">Explore Plus <span>↗</span></button></div>
+        <div class="upgrade-card card"><span class="upgrade-spark">✳</span><strong>Weather, without limits.</strong><p>Get detailed forecasts and more with Daylight Plus.</p><button @click="showPlusDialog = true">Explore Plus <span>↗</span></button></div>
         <div class="profile-wrap"><button class="profile" @click="activePopover = activePopover === 'profile' ? '' : 'profile'"><span class="avatar">J</span><span class="profile-copy"><strong>Jamie Lee</strong><small>Free account</small></span><span class="profile-more">···</span></button><div v-if="activePopover === 'profile'" class="floating-menu profile-menu"><strong>Jamie Lee</strong><span>Free account</span><button @click="unit = unit === 'C' ? 'F' : 'C'; activePopover = ''">Switch to °{{ unit === 'C' ? 'F' : 'C' }}</button><button @click="selectLocation({ name: 'San Francisco', country: 'California, United States', latitude: 37.7749, longitude: -122.4194 })">Return to San Francisco</button></div></div>
       </div>
     </aside>
@@ -325,7 +323,7 @@ function closeSearchOnEscape(event) {
       <div class="page-wrap container-fluid">
         <section class="welcome-row"><div><div class="eyebrow"><span class="live-dot"></span> {{ dateLabel }} <span class="eyebrow-line"></span> {{ localTimeLabel }}</div><h1>A little sunshine<br class="mobile-break"> goes a long way<span class="heading-period">.</span></h1></div><button class="location-pill" @click="showSearch = true"><span class="pin-icon">⌖</span><span><strong>{{ location }}</strong><small>{{ locationRegion }}</small></span><span class="chevron">⌄</span></button></section>
 
-        <section v-if="activeNav === 'Map'" class="map-panel" aria-label="Weather map">
+        <section v-if="activeNav === 'Map'" class="map-panel card" aria-label="Weather map">
           <div class="map-heading"><div><span class="section-eyebrow">WEATHER NEAR YOU</span><h2>Explore the map</h2><p>Conditions around {{ location }}</p></div><span class="map-key"><i></i> Sunny <i class="cloud-key"></i> Cloudy</span></div>
           <div class="weather-map">
             <iframe :src="mapUrl" :title="`OpenStreetMap centered on ${location}`" loading="lazy" referrerpolicy="no-referrer"></iframe>
@@ -334,21 +332,36 @@ function closeSearchOnEscape(event) {
           <div class="map-caption"><span>⌖ &nbsp; Showing local conditions</span><span>{{ lastUpdated }} <i></i></span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a></div>
         </section>
 
+        <section v-else-if="activeNav === '7-day forecast'" class="forecast-page card" aria-label="Daily forecast">
+          <div class="forecast-page-heading">
+            <div><span class="section-eyebrow">PLAN AHEAD</span><h2>{{ forecastDays === 10 ? '10-day forecast' : '7-day forecast' }}</h2><p>Daily conditions for {{ location }}</p></div>
+            <button class="text-action" @click="loadExtendedForecast">{{ forecastDays === 10 ? 'Showing 10 days' : 'View 10-day forecast' }} <span>→</span></button>
+          </div>
+          <div class="week-list">
+            <div v-for="day in week" :key="day.day" class="week-row">
+              <span class="week-day">{{ day.day }}<small>{{ day.date }}</small></span>
+              <WeatherIcon :kind="day.icon" />
+              <span class="week-condition">{{ day.condition }}</span>
+              <div class="week-range"><span>{{ convert(day.low) }}°</span><i><b :style="{left: `${(day.low - 12) * 7}%`, width: `${(day.high-day.low)*7}%`}" /></i><strong>{{ convert(day.high) }}°</strong></div>
+            </div>
+          </div>
+        </section>
+
         <template v-else>
         <section class="weather-grid row g-3">
-          <article class="current-card col-12 col-lg-6">
+          <article class="current-card card col-12 col-md-6">
             <div class="card-top"><div><span class="card-kicker">CURRENT WEATHER</span><div class="condition">{{ weather ? weatherDescription(weather.weather_code) : 'Mostly sunny' }} <span class="condition-dot">·</span> Feels like {{ weather ? convert(Math.round(weather.apparent_temperature)) : convert(24) }}°</div></div><div class="weather-menu-wrap"><button class="more-button" aria-label="Weather options" @click="activePopover = activePopover === 'weather' ? '' : 'weather'">···</button><div v-if="activePopover === 'weather'" class="floating-menu weather-menu"><button @click="toggleSavedLocation">{{ isSaved ? 'Remove saved location' : 'Save location' }}</button><button @click="activePopover = ''; selectLocation(selectedPlace)">Refresh forecast</button></div></div></div>
             <div class="current-middle"><div class="temperature">{{ temperature }}<sup>°</sup></div><div class="weather-art" aria-label="Partly cloudy"><span class="sun-halo"></span><span class="sun-core"></span><span class="cloud-back"></span><span class="cloud-front"></span></div></div>
             <div class="current-bottom"><div><span class="high-low">H: {{ convert(week[0]?.high ?? 24) }}° <span>·</span> L: {{ convert(week[0]?.low ?? 16) }}°</span><span class="weather-note">{{ weatherLoading ? 'Updating local conditions…' : weatherError || `Current conditions in ${location}.` }}</span></div><span class="sunrise-chip"><span>☼</span> Humidity <strong>{{ weather?.relative_humidity_2m ?? 62 }}%</strong> <small>{{ weather ? 'Current' : 'Comfortable' }}</small></span></div>
           </article>
 
-          <article class="details-card col-12 col-lg-6"><div class="details-heading"><span class="card-kicker">TODAY'S DETAILS</span><span class="detail-date">{{ weather ? 'Live conditions' : 'Local conditions' }}</span></div><div class="details-grid"><div class="detail-item"><span class="detail-icon humidity">◌</span><div><span class="detail-label">Humidity</span><strong>{{ weather?.relative_humidity_2m ?? 62 }}<span>%</span></strong><small>{{ weather ? 'Relative humidity' : 'Comfortable' }}</small></div></div><div class="detail-item"><span class="detail-icon wind">↗</span><div><span class="detail-label">Wind</span><strong>{{ Math.round(weather?.wind_speed_10m ?? 12) }} <span>km/h</span></strong><small>At your location</small></div></div><div class="detail-item"><span class="detail-icon visibility">◉</span><div><span class="detail-label">Feels like</span><strong>{{ convert(Math.round(weather?.apparent_temperature ?? 24)) }}<span>°</span></strong><small>Apparent temperature</small></div></div><div class="detail-item"><span class="detail-icon pressure">⌁</span><div><span class="detail-label">Pressure</span><strong>{{ Math.round(weather?.surface_pressure ?? 1016) }} <span>hPa</span></strong><small>Surface pressure</small></div></div></div><div class="sunset-row"><span class="sunset-icon">◒</span><div><span class="detail-label">Sunset</span><strong>{{ sunsetTime }} <small>{{ weather ? 'local time' : 'sample forecast' }}</small></strong></div><div class="sunset-track"><span></span></div></div></article>
+          <article class="details-card card col-12 col-md-6"><div class="details-heading"><span class="card-kicker">TODAY'S DETAILS</span><span class="detail-date">{{ weather ? 'Live conditions' : 'Local conditions' }}</span></div><div class="details-grid row row-cols-2 g-3"><div class="detail-item col d-flex"><span class="detail-icon humidity">◌</span><div><span class="detail-label">Humidity</span><strong>{{ weather?.relative_humidity_2m ?? 62 }}<span>%</span></strong><small>{{ weather ? 'Relative humidity' : 'Comfortable' }}</small></div></div><div class="detail-item col d-flex"><span class="detail-icon wind">↗</span><div><span class="detail-label">Wind</span><strong>{{ Math.round(weather?.wind_speed_10m ?? 12) }} <span>km/h</span></strong><small>At your location</small></div></div><div class="detail-item col d-flex"><span class="detail-icon visibility">◉</span><div><span class="detail-label">Feels like</span><strong>{{ convert(Math.round(weather?.apparent_temperature ?? 24)) }}<span>°</span></strong><small>Apparent temperature</small></div></div><div class="detail-item col d-flex"><span class="detail-icon pressure">⌁</span><div><span class="detail-label">Pressure</span><strong>{{ Math.round(weather?.surface_pressure ?? 1016) }} <span>hPa</span></strong><small>Surface pressure</small></div></div></div><div class="sunset-row"><span class="sunset-icon">◒</span><div><span class="detail-label">Sunset</span><strong>{{ sunsetTime }} <small>{{ weather ? 'local time' : 'sample forecast' }}</small></strong></div><div class="sunset-track"><span></span></div></div></article>
         </section>
 
         <section class="lower-grid row g-3">
-          <article class="panel hourly-panel col-12 col-lg-7"><div class="panel-heading"><div><span class="section-eyebrow">THE DAY AHEAD</span><h2>Hourly forecast</h2></div><button class="text-action" @click="toggleHourlyRange">{{ showFullDay ? 'Next 7 hours' : 'Next 24 hours' }} <span>→</span></button></div><div :class="['hourly-list', { expanded: showFullDay }]"><div v-for="(hour,index) in visibleHourly" :key="hour.time" :class="['hour-item',{now:index===0}]"><span class="hour-time">{{ hour.time }}</span><WeatherIcon :kind="hour.icon" /><span class="hour-temp">{{ convert(hour.temp) }}°</span><div class="hour-rain"><span v-if="hour.rain || index===5">{{ hour.rain ?? 10 }}%</span></div></div></div><div class="chart-wrap"><div class="chart-labels"><span v-for="(label,index) in chartLabels" :key="index">{{ convert(label) }}°</span></div><svg class="temp-chart" viewBox="0 0 700 82" preserveAspectRatio="none" aria-label="Hourly temperature trend"><defs><linearGradient id="chartFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#f4b661" stop-opacity=".19"/><stop offset="1" stop-color="#f4b661" stop-opacity="0"/></linearGradient></defs><path :d="chartArea" fill="url(#chartFill)"/><path :d="chartLine" fill="none" stroke="#e6a34d" stroke-width="2.5" stroke-linecap="round"/><circle v-for="(point,index) in chartPoints" :key="index" :cx="point.x" :cy="point.y" r="4" fill="#e6a34d" stroke="white" stroke-width="2"/></svg></div></article>
+          <article class="panel card hourly-panel col-12 col-lg-7"><div class="panel-heading"><div><span class="section-eyebrow">THE DAY AHEAD</span><h2>Hourly forecast</h2></div><button class="text-action" @click="toggleHourlyRange">{{ showFullDay ? 'Next 7 hours' : 'Next 24 hours' }} <span>→</span></button></div><div :class="['hourly-list', { expanded: showFullDay }]"><div v-for="(hour,index) in visibleHourly" :key="hour.time" :class="['hour-item',{now:index===0}]"><span class="hour-time">{{ hour.time }}</span><WeatherIcon :kind="hour.icon" /><span class="hour-temp">{{ convert(hour.temp) }}°</span><div class="hour-rain"><span v-if="hour.rain || index===5">{{ hour.rain ?? 10 }}%</span></div></div></div><div class="chart-wrap"><div class="chart-labels"><span v-for="(label,index) in chartLabels" :key="index">{{ convert(label) }}°</span></div><svg class="temp-chart" viewBox="0 0 700 82" preserveAspectRatio="none" aria-label="Hourly temperature trend"><defs><linearGradient id="chartFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#f4b661" stop-opacity=".19"/><stop offset="1" stop-color="#f4b661" stop-opacity="0"/></linearGradient></defs><path :d="chartArea" fill="url(#chartFill)"/><path :d="chartLine" fill="none" stroke="#e6a34d" stroke-width="2.5" stroke-linecap="round"/><circle v-for="(point,index) in chartPoints" :key="index" :cx="point.x" :cy="point.y" r="4" fill="#e6a34d" stroke="white" stroke-width="2"/></svg></div></article>
 
-          <article class="panel week-panel col-12 col-lg-5"><div class="panel-heading"><div><span class="section-eyebrow">PLAN AHEAD</span><h2>{{ forecastDays === 10 ? '10-day forecast' : '7-day forecast' }}</h2></div><button class="round-arrow" aria-label="View extended forecast" @click="loadExtendedForecast">↗</button></div><div class="week-list"><div v-for="day in week" :key="day.day" class="week-row"><span class="week-day">{{ day.day }}<small>{{ day.date }}</small></span><WeatherIcon :kind="day.icon" /><span class="week-condition">{{ day.condition }}</span><div class="week-range"><span>{{ convert(day.low) }}°</span><i><b :style="{left: `${(day.low - 12) * 7}%`, width: `${(day.high-day.low)*7}%`}"></b></i><strong>{{ convert(day.high) }}°</strong></div></div></div><button class="full-forecast" @click="loadExtendedForecast">{{ forecastDays === 10 ? 'Showing 10-day forecast' : 'View 10-day forecast' }} <span>→</span></button></article>
+          <article class="panel card week-panel col-12 col-lg-5"><div class="panel-heading"><div><span class="section-eyebrow">PLAN AHEAD</span><h2>{{ forecastDays === 10 ? '10-day forecast' : '7-day forecast' }}</h2></div><button class="round-arrow" aria-label="View extended forecast" @click="loadExtendedForecast">↗</button></div><div class="week-list"><div v-for="day in week" :key="day.day" class="week-row"><span class="week-day">{{ day.day }}<small>{{ day.date }}</small></span><WeatherIcon :kind="day.icon" /><span class="week-condition">{{ day.condition }}</span><div class="week-range"><span>{{ convert(day.low) }}°</span><i><b :style="{left: `${(day.low - 12) * 7}%`, width: `${(day.high-day.low)*7}%`}"></b></i><strong>{{ convert(day.high) }}°</strong></div></div></div><button class="full-forecast" @click="loadExtendedForecast">{{ forecastDays === 10 ? 'Showing 10-day forecast' : 'View 10-day forecast' }} <span>→</span></button></article>
         </section>
         </template>
         <footer class="footer"><span>Weather data by <strong>Open-Meteo</strong></span><span>{{ lastUpdated }} <i></i></span></footer>
