@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
+import WeatherMap from './WeatherMap.vue'
 
 const unit = ref('C')
 const activeNav = ref('Today')
@@ -24,16 +25,6 @@ const sunsetTime = ref('8:21 PM')
 const forecastDays = ref(7)
 const selectedPlace = ref({ name: 'San Francisco', latitude: 37.7749, longitude: -122.4194 })
 const localTimeLabel = computed(() => weather.value?.time ? `${formatLocalClock(weather.value.time)} LOCAL TIME` : 'LOCAL WEATHER')
-const mapUrl = computed(() => {
-  const latitude = Math.max(-84, Math.min(84, selectedPlace.value.latitude))
-  const longitude = Math.max(-180, Math.min(180, selectedPlace.value.longitude))
-  const bounds = [
-    Math.max(-180, longitude - 0.12), Math.max(-85, latitude - 0.08),
-    Math.min(180, longitude + 0.12), Math.min(85, latitude + 0.08),
-  ]
-  const params = new URLSearchParams({ bbox: bounds.join(','), layer: 'mapnik', marker: `${latitude},${longitude}` })
-  return `https://www.openstreetmap.org/export/embed.html?${params}`
-})
 const visibleHourly = computed(() => showFullDay.value ? hourly.value : hourly.value.slice(0, 7))
 const isSaved = computed(() => places.value.some((place) => place.name === selectedPlace.value.name && place.latitude === selectedPlace.value.latitude && place.longitude === selectedPlace.value.longitude))
 const dateLabel = computed(() => new Intl.DateTimeFormat('en-US', {
@@ -187,6 +178,11 @@ function loadExtendedForecast() {
   forecastDays.value = 10
   selectLocation(selectedPlace.value)
 }
+function selectMapPoint({ latitude, longitude }) {
+  const lat = Number(latitude.toFixed(4))
+  const lon = Number(longitude.toFixed(4))
+  selectLocation({ name: `${lat}, ${lon}`, latitude: lat, longitude: lon, country: 'Selected on map' })
+}
 function toggleSavedLocation() {
   if (isSaved.value) {
     removeSavedLocation(selectedPlace.value)
@@ -324,10 +320,9 @@ function closeSearchOnEscape(event) {
         <section class="welcome-row"><div><div class="eyebrow"><span class="live-dot"></span> {{ dateLabel }} <span class="eyebrow-line"></span> {{ localTimeLabel }}</div><h1>A little sunshine<br class="mobile-break"> goes a long way<span class="heading-period">.</span></h1></div><button class="location-pill" @click="showSearch = true"><span class="pin-icon">⌖</span><span><strong>{{ location }}</strong><small>{{ locationRegion }}</small></span><span class="chevron">⌄</span></button></section>
 
         <section v-if="activeNav === 'Map'" class="map-panel card" aria-label="Weather map">
-          <div class="map-heading"><div><span class="section-eyebrow">WEATHER NEAR YOU</span><h2>Explore the map</h2><p>Conditions around {{ location }}</p></div><span class="map-key"><i></i> Sunny <i class="cloud-key"></i> Cloudy</span></div>
+          <div class="map-heading"><div><span class="section-eyebrow">WEATHER NEAR YOU</span><h2>Explore the map</h2><p>Click anywhere or drag the marker to choose a location.</p></div><span class="map-key"><i class="heat-gradient"></i><small>Cool</small><small>Warm</small></span></div>
           <div class="weather-map">
-            <iframe :src="mapUrl" :title="`OpenStreetMap centered on ${location}`" loading="lazy" referrerpolicy="no-referrer"></iframe>
-            <div class="map-marker marker-one"><span>{{ weather ? weatherEmoji(weather.weather_code) : '☀' }}</span> {{ weather ? convert(Math.round(weather.temperature_2m)) : temperature }}° <small>{{ location }} · {{ weather ? weatherDescription(weather.weather_code) : 'Mostly sunny' }}</small></div>
+            <WeatherMap :latitude="selectedPlace.latitude" :longitude="selectedPlace.longitude" :temperature="weather?.temperature_2m ?? celsius" :location="location" @select="selectMapPoint" />
           </div>
           <div class="map-caption"><span>⌖ &nbsp; Showing local conditions</span><span>{{ lastUpdated }} <i></i></span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a></div>
         </section>

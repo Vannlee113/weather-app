@@ -57,3 +57,4 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #b8d6
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
 }
+.map-key{gap:7px}.map-key .heat-gradient{display:block;width:96px;height:8px;background:linear-gradient(90deg,#31a86d,#e8b741,#de534d);border-radius:10px}.map-key small{font-size:9px;color:#748191}.weather-map{background:#e9eff1}.weather-map-canvas{position:absolute;inset:0;z-index:1}.weather-map .leaflet-container{width:100%;height:100%;font:inherit}.weather-map-icon{background:transparent;border:0}.weather-map-icon span{position:absolute;left:4px;top:2px;width:20px;height:20px;border:3px solid #fff;border-radius:50% 50% 50% 0;background:var(--temperature-color);box-shadow:0 2px 10px #20324755;transform:rotate(-45deg)}.weather-map .leaflet-control-attribution{font-size:9px}
